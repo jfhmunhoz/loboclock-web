@@ -193,6 +193,10 @@
     document.getElementById("btn-reset").onclick = function () { engine.reset(); };
     els.playpause.onclick = function () { engine.toggle(); };
     document.getElementById("btn-edit").onclick = editTime;
+    document.getElementById("btn-exit").onclick = function () {
+      engine.pause();
+      if (UI.onExit) UI.onExit();
+    };
 
     render();
   };
@@ -216,12 +220,19 @@
       var p = engine.players[i];
       els.time[i].textContent = LC.fmt(p.remainingMs);
       els.moves[i].textContent = p.moves;
-      els.status[i].textContent = engine.statusText(i);
+
+      var over = engine.loser >= 0;
+      if (over) {
+        els.status[i].textContent = engine.loser === i ? "Tempo esgotado" : "Venceu! 🏆";
+      } else {
+        els.status[i].textContent = engine.statusText(i);
+      }
 
       var panel = els.panels[i];
-      var isActive = engine.startedOnce && i === engine.active;
+      var isActive = engine.startedOnce && !over && i === engine.active;
       panel.classList.toggle("is-active", isActive);
       panel.classList.toggle("is-loser", engine.loser === i);
+      panel.classList.toggle("is-winner", over && engine.loser !== i);
 
       // dica visível só antes de começar
       els.hint[i].style.visibility = engine.startedOnce ? "hidden" : "visible";

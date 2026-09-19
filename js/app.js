@@ -32,6 +32,9 @@
       LC.ui.startGame(type, cfg);
       showScreen("running");
     });
+
+    // botão sair (⌂) do relógio volta para a seleção
+    LC.ui.onExit = function () { showScreen("select"); };
   }
 
   if (document.readyState === "loading") {

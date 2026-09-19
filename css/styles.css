@@ -233,6 +233,9 @@ body {
 .player--flip { transform: rotate(180deg); }
 .player.is-active { background: var(--green-light); border-color: var(--green); }
 .player.is-loser { background: #f8d7d7; border-color: #c0392b; }
+.player.is-winner { background: var(--green-light); border-color: var(--green); }
+.player.is-winner .player-status { color: var(--green-dark); }
+.player.is-loser .player-status { color: #c0392b; }
 
 .player-name  { font-size: 1.15rem; font-weight: 700; }
 .player-moves { font-size: .95rem; color: var(--muted); }
@@ -269,6 +272,7 @@ body {
 .ctrl--orange { background: var(--orange); }
 .ctrl--green  { background: var(--green); }
 .ctrl--purple { background: var(--purple); font-size: 1rem; }
+.ctrl--dark   { background: #4a4f57; }
 
 /* ================= TABLET / LANDSCAPE ================= */
 @media (min-width: 700px) {
