@@ -185,9 +185,9 @@
 
     engine = new LC.ClockEngine(type, cfg, render);
 
-    // taps nos painéis
-    els.panels[0].onclick = function () { engine.tapPlayer(0); };
-    els.panels[1].onclick = function () { engine.tapPlayer(1); };
+    // taps nos painéis (com feedback tátil quando há suporte)
+    els.panels[0].onclick = function () { tap(0); };
+    els.panels[1].onclick = function () { tap(1); };
 
     // barra de controle
     document.getElementById("btn-reset").onclick = function () { engine.reset(); };
@@ -200,6 +200,19 @@
 
     render();
   };
+
+  function vibrate(ms) {
+    if (window.navigator && typeof window.navigator.vibrate === "function") {
+      try { window.navigator.vibrate(ms); } catch (e) { /* ignora */ }
+    }
+  }
+
+  // toque no painel; vibra curto ao efetivar troca de turno / início
+  function tap(who) {
+    var before = engine.startedOnce + "/" + engine.active;
+    engine.tapPlayer(who);
+    if (engine.loser < 0 && before !== engine.startedOnce + "/" + engine.active) vibrate(35);
+  }
 
   function editTime() {
     if (!engine) return;
@@ -214,8 +227,11 @@
     }
   }
 
+  var lastLoser = -1;
   function render() {
     if (!engine) return;
+    if (engine.loser >= 0 && lastLoser < 0) vibrate(250);  // esgotou o tempo
+    lastLoser = engine.loser;
     for (var i = 0; i < 2; i++) {
       var p = engine.players[i];
       els.time[i].textContent = LC.fmt(p.remainingMs);
