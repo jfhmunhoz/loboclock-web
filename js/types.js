@@ -82,10 +82,56 @@
         engine.players[a].remainingMs -= elapsed;
         engine.players[o].remainingMs += elapsed;
       }
+    },
+
+    byoyomi: {
+      id: "byoyomi",
+      name: "Byo-Yomi",
+      desc: "Após o tempo principal, períodos fixos por jogada.",
+      fields: [
+        { key: "mainMin", label: "Tempo principal (min)", def: 5, min: 0, max: 180 },
+        { key: "periodSec", label: "Período (s)", def: 30, min: 5, max: 300 },
+        { key: "periods", label: "Nº de períodos", def: 5, min: 1, max: 20 }
+      ],
+      init: function (cfg) {
+        this._periodMs = cfg.periodSec * 1000;
+        var mk = function () {
+          return {
+            remainingMs: cfg.mainMin * 60000,
+            moves: 0,
+            inByo: false,
+            periodsLeft: cfg.periods
+          };
+        };
+        return [mk(), mk()];
+      },
+      // jogada concluída dentro do período: período volta ao cheio
+      onMoveEnd: function (engine, p) {
+        if (p.inByo) p.remainingMs = this._periodMs;
+      },
+      // tempo zerou
+      onFlag: function (engine, i) {
+        var p = engine.players[i];
+        if (!p.inByo) {                 // acabou o tempo principal -> entra no byo
+          p.inByo = true;
+          p.remainingMs = this._periodMs;
+          return true;
+        }
+        p.periodsLeft -= 1;             // período estourou
+        if (p.periodsLeft > 0) {
+          p.remainingMs = this._periodMs;
+          return true;
+        }
+        return false;                   // sem períodos -> perde
+      },
+      status: function (engine, i) {
+        var p = engine.players[i];
+        return p.inByo ? "Byo-yomi: " + p.periodsLeft : "";
+      }
     }
   };
 
   // ordem de exibição dos cards
-  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass"];
+  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass", "byoyomi"];
 
 })(window.LoboClock = window.LoboClock || {});
