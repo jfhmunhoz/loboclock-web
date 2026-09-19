@@ -216,8 +216,7 @@
 
   function editTime() {
     if (!engine) return;
-    var wasRunning = engine.running;
-    if (wasRunning) engine.pause();
+    engine.pause();
     var who = engine.active;
     var cur = Math.round(engine.players[who].remainingMs / 1000);
     var ans = window.prompt("Tempo do Jogador " + (who + 1) + " em segundos:", cur);
