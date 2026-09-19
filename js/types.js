@@ -128,10 +128,57 @@
         var p = engine.players[i];
         return p.inByo ? "Byo-yomi: " + p.periodsLeft : "";
       }
+    },
+
+    canadian: {
+      id: "canadian",
+      name: "Canadian Overtime",
+      desc: "Após o principal, um bloco de tempo para um conjunto de jogadas.",
+      fields: [
+        { key: "mainMin", label: "Tempo principal (min)", def: 5, min: 0, max: 180 },
+        { key: "blockMin", label: "Bloco extra (min)", def: 10, min: 1, max: 120 },
+        { key: "movesPerBlock", label: "Jogadas por bloco", def: 20, min: 1, max: 100 }
+      ],
+      init: function (cfg) {
+        this._blockMs = cfg.blockMin * 60000;
+        this._movesPerBlock = cfg.movesPerBlock;
+        var self = this;
+        var mk = function () {
+          return {
+            remainingMs: cfg.mainMin * 60000,
+            moves: 0,
+            inOT: false,
+            movesLeft: self._movesPerBlock
+          };
+        };
+        return [mk(), mk()];
+      },
+      onMoveEnd: function (engine, p) {
+        if (!p.inOT) return;
+        p.movesLeft -= 1;
+        if (p.movesLeft <= 0) {         // completou o bloco: reinicia bloco
+          p.remainingMs = this._blockMs;
+          p.movesLeft = this._movesPerBlock;
+        }
+      },
+      onFlag: function (engine, i) {
+        var p = engine.players[i];
+        if (!p.inOT) {                  // principal acabou -> entra no bloco extra
+          p.inOT = true;
+          p.remainingMs = this._blockMs;
+          p.movesLeft = this._movesPerBlock;
+          return true;
+        }
+        return false;                   // bloco estourou antes das jogadas -> perde
+      },
+      status: function (engine, i) {
+        var p = engine.players[i];
+        return p.inOT ? "Faltam " + p.movesLeft + " jog." : "";
+      }
     }
   };
 
   // ordem de exibição dos cards
-  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass", "byoyomi"];
+  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass", "byoyomi", "canadian"];
 
 })(window.LoboClock = window.LoboClock || {});
