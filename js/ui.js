@@ -93,6 +93,10 @@
       els.panels[0].querySelector(".player-hint"),
       els.panels[1].querySelector(".player-hint")
     ];
+    els.status = [
+      els.panels[0].querySelector("[data-status]"),
+      els.panels[1].querySelector("[data-status]")
+    ];
     els.playpause = document.getElementById("btn-playpause");
 
     engine = new LC.ClockEngine(type, cfg, render);
@@ -128,6 +132,7 @@
       var p = engine.players[i];
       els.time[i].textContent = LC.fmt(p.remainingMs);
       els.moves[i].textContent = p.moves;
+      els.status[i].textContent = engine.statusText(i);
 
       var panel = els.panels[i];
       var isActive = engine.startedOnce && i === engine.active;

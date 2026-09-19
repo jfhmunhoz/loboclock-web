@@ -1,6 +1,14 @@
 /* LoboClock — motor genérico do relógio.
  * Contagem baseada em timestamp (Date.now) para não derivar com throttling.
- * Agnóstico ao tipo: a matemática por jogada vem do registro (types.js).
+ * Agnóstico ao tipo: comportamento por tipo vem de hooks opcionais no registro.
+ *
+ * Hooks que um tipo (types.js) pode declarar:
+ *   init(cfg)              -> [player0, player1]   (obrigatório)
+ *   tick(engine, elapsed)  -> substitui o desconto padrão (ex.: Ampulheta)
+ *   onMoveStart(engine, i) -> início do turno do jogador i (ex.: Bronstein)
+ *   onMoveEnd(engine, p)   -> fim do turno; p = jogador que jogou (ex.: Fischer)
+ *   onFlag(engine, i)      -> jogador i zerou; retorna true se tratou (ex.: Byo-Yomi)
+ *   status(engine, i)      -> string opcional exibida no painel (ex.: "Período 2/5")
  */
 (function (LC) {
   "use strict";
@@ -9,36 +17,50 @@
     this.type = type;
     this.cfg = cfg;
     this.onTick = onTick || function () {};
-    this.players = type.init(cfg);   // [{remainingMs, moves}, ...]
+    this.players = type.init(cfg);   // [{remainingMs, moves, ...}, ...]
     this.active = 0;
     this.running = false;
     this.startedOnce = false;
-    this.loser = -1;                 // índice do jogador que estourou, ou -1
+    this.loser = -1;                 // índice do jogador que perdeu, ou -1
+    this.moveElapsed = 0;            // ms gastos no turno atual (p/ Bronstein)
     this._interval = null;
-    this._anchor = 0;                // Date.now() do último cálculo
+    this._anchor = 0;
   }
 
-  ClockEngine.prototype._loop = function () {
-    var self = this;
-    this._interval = setInterval(function () {
-      var now = Date.now();
-      var elapsed = now - self._anchor;
-      self._anchor = now;
+  var P = ClockEngine.prototype;
 
-      var p = self.players[self.active];
-      p.remainingMs -= elapsed;
+  P.other = function (i) { return i === 0 ? 1 : 0; };
 
-      if (p.remainingMs <= 0) {
-        p.remainingMs = 0;
-        self.loser = self.active;
-        self.pause();
+  P._step = function () {
+    var now = Date.now();
+    var elapsed = now - this._anchor;
+    this._anchor = now;
+    this.moveElapsed += elapsed;
+
+    if (this.type.tick) {
+      this.type.tick(this, elapsed);
+    } else {
+      this.players[this.active].remainingMs -= elapsed;
+    }
+
+    var a = this.players[this.active];
+    if (a.remainingMs <= 0) {
+      a.remainingMs = 0;
+      var handled = this.type.onFlag && this.type.onFlag(this, this.active);
+      if (!handled) {
+        this.loser = this.active;
+        this.pause();
       }
-      self.onTick();
-    }, 100);
+    }
+    this.onTick();
   };
 
-  // Inicia (primeira vez) ou retoma a contagem.
-  ClockEngine.prototype.resume = function () {
+  P._loop = function () {
+    var self = this;
+    this._interval = setInterval(function () { self._step(); }, 100);
+  };
+
+  P.resume = function () {
     if (this.running || this.loser >= 0) return;
     this.running = true;
     this.startedOnce = true;
@@ -47,66 +69,72 @@
     this.onTick();
   };
 
-  ClockEngine.prototype.pause = function () {
+  P.pause = function () {
     if (this._interval) { clearInterval(this._interval); this._interval = null; }
     this.running = false;
     this.onTick();
   };
 
-  ClockEngine.prototype.toggle = function () {
+  P.toggle = function () {
     if (this.running) this.pause(); else this.resume();
   };
 
-  // O jogador `who` tocou no próprio painel: encerra o turno dele e passa a vez.
-  ClockEngine.prototype.tapPlayer = function (who) {
+  P._beginMove = function (i) {
+    this.active = i;
+    this.moveElapsed = 0;
+    this._anchor = Date.now();
+    if (this.type.onMoveStart) this.type.onMoveStart(this, i);
+  };
+
+  // Jogador `who` tocou no próprio painel.
+  P.tapPlayer = function (who) {
     if (this.loser >= 0) return;
 
-    // Antes de começar, só o jogador ativo inicia; ao tocar ele passa a vez.
+    // primeiro toque: quem toca passa a vez -> relógio do OUTRO começa a cair
     if (!this.startedOnce) {
-      // primeiro toque: ativa quem tocou e começa a rodar (relógio do OUTRO cai)
-      this.active = who === 0 ? 1 : 0;
+      this._beginMove(this.other(who));
       this.resume();
       return;
     }
 
-    // só o jogador ativo pode passar a vez tocando no próprio painel
-    if (who !== this.active) return;
-    if (!this.running) return;
+    if (who !== this.active || !this.running) return;
 
     var p = this.players[this.active];
-    this.type.onMoveEnd(p);
+    if (this.type.onMoveEnd) this.type.onMoveEnd(this, p);
     p.moves += 1;
-    this.active = this.active === 0 ? 1 : 0;
-    this._anchor = Date.now();
+    this._beginMove(this.other(this.active));
     this.onTick();
   };
 
-  ClockEngine.prototype.reset = function () {
+  P.reset = function () {
     this.pause();
     this.players = this.type.init(this.cfg);
     this.active = 0;
     this.startedOnce = false;
     this.loser = -1;
+    this.moveElapsed = 0;
     this.onTick();
   };
 
-  // Ajusta tempo de um jogador (edição manual), em ms.
-  ClockEngine.prototype.setTime = function (who, ms) {
+  // Edição manual do tempo de um jogador (ms).
+  P.setTime = function (who, ms) {
     if (ms < 0) ms = 0;
     this.players[who].remainingMs = ms;
     if (this.loser === who && ms > 0) this.loser = -1;
     this.onTick();
   };
 
+  P.statusText = function (i) {
+    return this.type.status ? this.type.status(this, i) : "";
+  };
+
   LC.ClockEngine = ClockEngine;
 
-  // formata ms -> "MM:SS" ou "H:MM:SS"; abaixo de 20s mostra décimos "SS.d"
+  // formata ms -> "MM:SS" / "H:MM:SS"; abaixo de 20s mostra décimos "SS,d"
   LC.fmt = function (ms) {
     if (ms < 0) ms = 0;
     var totalSec = ms / 1000;
-    if (ms < 20000) {
-      return totalSec.toFixed(1).replace(".", ",");
-    }
+    if (ms < 20000) return totalSec.toFixed(1).replace(".", ",");
     var s = Math.ceil(totalSec);
     var h = Math.floor(s / 3600);
     var m = Math.floor((s % 3600) / 60);

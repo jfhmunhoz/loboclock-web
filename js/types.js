@@ -42,7 +42,7 @@
         return mkPlayers(cfg.initialMin * 60000);
       },
       // p = jogador que acabou de jogar; ganha o incremento
-      onMoveEnd: function (p) {
+      onMoveEnd: function (engine, p) {
         p.remainingMs += this._incMs;
       }
     }
