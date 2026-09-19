@@ -64,10 +64,28 @@
         var back = Math.min(engine.moveElapsed, this._delayMs);
         p.remainingMs += back;
       }
+    },
+
+    hourglass: {
+      id: "hourglass",
+      name: "Ampulheta",
+      desc: "Enquanto o relógio de um jogador cai, o do outro sobe.",
+      fields: [
+        { key: "initialSec", label: "Tempo inicial (s)", def: 60, min: 5, max: 3600 }
+      ],
+      init: function (cfg) {
+        return mkPlayers(cfg.initialSec * 1000);
+      },
+      // ativo perde, inativo ganha a mesma quantidade
+      tick: function (engine, elapsed) {
+        var a = engine.active, o = engine.other(a);
+        engine.players[a].remainingMs -= elapsed;
+        engine.players[o].remainingMs += elapsed;
+      }
     }
   };
 
   // ordem de exibição dos cards
-  LC.typeOrder = ["classic", "fischer", "bronstein"];
+  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass"];
 
 })(window.LoboClock = window.LoboClock || {});
