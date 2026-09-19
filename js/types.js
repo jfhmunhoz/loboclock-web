@@ -221,58 +221,102 @@
       }
     },
 
+    // Personalizado — espelha o app Android: tempo principal + tempo extra por
+    // jogada (com opção de acumular = Fischer, ou não = atraso estilo Bronstein)
+    // + overtime opcional (Byo-Yomi por períodos OU Canadian por bloco).
     custom: {
       id: "custom",
       name: "Personalizado",
-      desc: "Tempo principal + incremento + overtimes opcionais configuráveis.",
+      desc: "Tempo principal + tempo extra por jogada + overtime configurável.",
       fields: [
         { key: "mainMin", label: "Tempo principal (min)", def: 5, min: 0, max: 180 },
-        { key: "incrementSec", label: "Incremento por jogada (s)", def: 3, min: 0, max: 120 },
+        { key: "extraSec", label: "Tempo extra por jogada (s)", def: 3, min: 0, max: 120 },
+        { key: "accumulate", type: "bool", label: "Acumular tempo extra", def: true },
         {
-          key: "overtimes", type: "list", label: "Overtimes (opcionais)",
-          addLabel: "+ Overtime", min: 0, max: 6,
-          def: [{ min: 5, moves: 10 }],
-          item: [
-            { key: "min", label: "Bloco (min)", def: 5, min: 1, max: 120 },
-            { key: "moves", label: "Jogadas", def: 10, min: 1, max: 100 }
+          key: "overtimeMode", type: "select", label: "Overtime",
+          def: "none",
+          options: [
+            { value: "none", label: "Nenhum" },
+            { value: "byoyomi", label: "Byo-Yomi (períodos)" },
+            { value: "canadian", label: "Canadian (bloco)" }
           ]
-        }
+        },
+        { key: "periodSec", label: "Tempo do período (s)", def: 30, min: 5, max: 300,
+          showIf: { key: "overtimeMode", in: ["byoyomi"] } },
+        { key: "periods", label: "Nº de períodos", def: 5, min: 1, max: 20,
+          showIf: { key: "overtimeMode", in: ["byoyomi"] } },
+        { key: "blockMin", label: "Bloco extra (min)", def: 10, min: 1, max: 120,
+          showIf: { key: "overtimeMode", in: ["canadian"] } },
+        { key: "blockMoves", label: "Jogadas por bloco", def: 20, min: 1, max: 100,
+          showIf: { key: "overtimeMode", in: ["canadian"] } }
       ],
       init: function (cfg) {
-        this._incMs = cfg.incrementSec * 1000;
-        this._ots = cfg.overtimes || [];
+        this._extraMs = cfg.extraSec * 1000;
+        this._accumulate = cfg.accumulate;
+        this._mode = cfg.overtimeMode;
+        this._periodMs = cfg.periodSec * 1000;
+        this._periods = cfg.periods;
+        this._blockMs = cfg.blockMin * 60000;
+        this._blockMoves = cfg.blockMoves;
         var mk = function () {
-          return { remainingMs: cfg.mainMin * 60000, moves: 0, otIdx: -1, movesLeft: 0 };
+          return {
+            remainingMs: cfg.mainMin * 60000,
+            moves: 0,
+            stage: "main",          // "main" | "byo" | "ot"
+            periodsLeft: cfg.periods,
+            movesLeft: cfg.blockMoves
+          };
         };
         return [mk(), mk()];
       },
-      _enterOt: function (p, idx) {
-        var ot = this._ots[idx];
-        p.otIdx = idx;
-        p.remainingMs = ot.min * 60000;
-        p.movesLeft = ot.moves;
-      },
       onMoveEnd: function (engine, p) {
-        if (p.otIdx === -1) {
-          p.remainingMs += this._incMs;         // fase principal: incremento Fischer
-          return;
+        if (p.stage === "main") {
+          if (this._accumulate) {
+            p.remainingMs += this._extraMs;                          // acumula (Fischer)
+          } else {
+            p.remainingMs += Math.min(engine.moveElapsed, this._extraMs); // atraso (Bronstein)
+          }
+        } else if (p.stage === "byo") {
+          p.remainingMs = this._periodMs;                            // período volta ao cheio
+        } else if (p.stage === "ot") {
+          p.movesLeft -= 1;
+          if (p.movesLeft <= 0) {                                    // completou bloco: reabastece
+            p.remainingMs = this._blockMs;
+            p.movesLeft = this._blockMoves;
+          }
         }
-        p.movesLeft -= 1;
-        if (p.movesLeft <= 0) this._enterOt(p, p.otIdx);   // completou bloco: reabastece
       },
       onFlag: function (engine, i) {
         var p = engine.players[i];
-        var next = p.otIdx + 1;
-        if (next < this._ots.length) {          // cai para o próximo overtime
-          this._enterOt(p, next);
-          return true;
+        if (p.stage === "main") {
+          if (this._mode === "byoyomi" && this._periods > 0) {
+            p.stage = "byo";
+            p.remainingMs = this._periodMs;
+            return true;
+          }
+          if (this._mode === "canadian") {
+            p.stage = "ot";
+            p.remainingMs = this._blockMs;
+            p.movesLeft = this._blockMoves;
+            return true;
+          }
+          return false;                                             // sem overtime -> perde
         }
-        return false;                            // sem mais overtimes -> perde
+        if (p.stage === "byo") {
+          p.periodsLeft -= 1;
+          if (p.periodsLeft > 0) {
+            p.remainingMs = this._periodMs;
+            return true;
+          }
+          return false;
+        }
+        return false;                                               // bloco canadian estourou
       },
       status: function (engine, i) {
         var p = engine.players[i];
-        if (p.otIdx < 0) return "";
-        return "OT " + (p.otIdx + 1) + "/" + this._ots.length + " · " + p.movesLeft + " jog.";
+        if (p.stage === "byo") return "Byo-yomi: " + p.periodsLeft;
+        if (p.stage === "ot") return "Faltam " + p.movesLeft + " jog.";
+        return "";
       }
     }
   };

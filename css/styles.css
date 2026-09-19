@@ -160,13 +160,28 @@ body {
   font-size: .95rem;
   color: var(--muted);
 }
-.field input {
+.field input[type="number"], .field select {
   padding: 10px 12px;
   font-size: 1.1rem;
   border: 1px solid #ccc;
   border-radius: 10px;
   width: 100%;
+  background: #fff;
 }
+.field--check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.field--check input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+.field-wrap { display: block; }
 .btn--start { align-self: stretch; max-width: none; }
 
 /* campos de lista (Torneio / Personalizado) */

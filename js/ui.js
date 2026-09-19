@@ -37,6 +37,39 @@
     return function () { return clampNum(f, parseFloat(inp.value)); };
   }
 
+  // campo booleano (checkbox); retorna reader() -> bool
+  function boolField(f, parent, initVal) {
+    var row = document.createElement("label");
+    row.className = "field field--check";
+    var inp = document.createElement("input");
+    inp.type = "checkbox";
+    inp.checked = initVal != null ? !!initVal : !!f.def;
+    var span = document.createElement("span");
+    span.textContent = f.label;
+    row.appendChild(inp);
+    row.appendChild(span);
+    parent.appendChild(row);
+    return function () { return inp.checked; };
+  }
+
+  // campo de seleção (dropdown); retorna reader() -> valor string
+  function selectField(f, parent, initVal) {
+    var row = document.createElement("label");
+    row.className = "field";
+    row.textContent = f.label;
+    var sel = document.createElement("select");
+    f.options.forEach(function (o) {
+      var opt = document.createElement("option");
+      opt.value = o.value;
+      opt.textContent = o.label;
+      sel.appendChild(opt);
+    });
+    sel.value = initVal != null ? initVal : f.def;
+    row.appendChild(sel);
+    parent.appendChild(row);
+    return function () { return sel.value; };
+  }
+
   // campo lista: linhas repetíveis de sub-campos; retorna reader() -> array
   function listField(f, parent) {
     var wrap = document.createElement("div");
@@ -104,11 +137,37 @@
     };
   }
 
+  function makeField(f, parent) {
+    if (f.type === "list") return listField(f, parent);
+    if (f.type === "bool") return boolField(f, parent);
+    if (f.type === "select") return selectField(f, parent);
+    return numberField(f, parent);
+  }
+
   function buildForm(fields, parent) {
     var readers = {};
+    var conditional = [];   // campos com showIf, p/ visibilidade dinâmica
+
     fields.forEach(function (f) {
-      readers[f.key] = f.type === "list" ? listField(f, parent) : numberField(f, parent);
+      var wrap = document.createElement("div");
+      wrap.className = "field-wrap";
+      parent.appendChild(wrap);
+      readers[f.key] = makeField(f, wrap);
+      if (f.showIf) conditional.push({ wrap: wrap, cond: f.showIf });
     });
+
+    function applyVis() {
+      conditional.forEach(function (c) {
+        var val = readers[c.cond.key] ? readers[c.cond.key]() : null;
+        var vis = c.cond.in.indexOf(val) >= 0;
+        c.wrap.style.display = vis ? "" : "none";
+      });
+    }
+    if (conditional.length) {
+      parent.addEventListener("change", applyVis);
+      applyVis();
+    }
+
     return function () {
       var cfg = {};
       for (var k in readers) if (readers.hasOwnProperty(k)) cfg[k] = readers[k]();
