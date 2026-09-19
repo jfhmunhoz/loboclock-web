@@ -8,6 +8,12 @@ Funciona como um relógio de xadrez, mas com vários modos de controle de tempo,
 em diferentes jogos de tabuleiro. Porte da [versão Android](https://play.google.com/store/apps/details?id=com.matheusdosanjos.LoboClock)
 para a web.
 
+## Telas
+
+| Início | Seleção de modo | Relógio rodando |
+|:------:|:---------------:|:---------------:|
+| ![Tela inicial](docs/screenshots/home.png) | ![Seleção de tipo de relógio](docs/screenshots/selecao.png) | ![Relógio em jogo](docs/screenshots/relogio.png) |
+
 ## Modos de relógio
 
 | Modo | Descrição |
