@@ -178,6 +178,40 @@ body {
 }
 .btn--start { align-self: stretch; max-width: none; }
 
+/* campos de lista (Torneio / Personalizado) */
+.listfield { display: flex; flex-direction: column; gap: 8px; }
+.listfield-title { font-weight: 700; font-size: .95rem; color: var(--ink); }
+.listrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  background: #f4f2ec;
+  border-radius: 10px;
+}
+.listrow .field { flex: 1; min-width: 90px; }
+.listrow-del {
+  border: none;
+  background: #e0574f;
+  color: #fff;
+  width: 34px;
+  height: 40px;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.btn-add {
+  align-self: flex-start;
+  border: 1px dashed var(--green);
+  background: transparent;
+  color: var(--green-dark);
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
 /* ================= RELÓGIO ================= */
 .screen--running { height: 100vh; }
 

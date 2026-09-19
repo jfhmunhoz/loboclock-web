@@ -10,6 +10,112 @@
   var engine = null;          // ClockEngine ativo
   var els = {};               // refs de elementos do relógio
 
+  // -------- FORMULÁRIO DE CONFIG --------
+  // Suporta campos numéricos e listas (type:"list") com sub-campos repetíveis.
+  // Retorna readConfig(): objeto com os valores atuais.
+
+  function clampNum(f, v) {
+    if (isNaN(v)) v = f.def;
+    if (f.min != null && v < f.min) v = f.min;
+    if (f.max != null && v > f.max) v = f.max;
+    return v;
+  }
+
+  // cria um <label class="field"> com input numérico; retorna reader()
+  function numberField(f, parent, initVal) {
+    var row = document.createElement("label");
+    row.className = "field";
+    row.textContent = f.label;
+    var inp = document.createElement("input");
+    inp.type = "number";
+    inp.value = initVal != null ? initVal : f.def;
+    if (f.min != null) inp.min = f.min;
+    if (f.max != null) inp.max = f.max;
+    inp.inputMode = "numeric";
+    row.appendChild(inp);
+    parent.appendChild(row);
+    return function () { return clampNum(f, parseFloat(inp.value)); };
+  }
+
+  // campo lista: linhas repetíveis de sub-campos; retorna reader() -> array
+  function listField(f, parent) {
+    var wrap = document.createElement("div");
+    wrap.className = "listfield";
+    var title = document.createElement("div");
+    title.className = "listfield-title";
+    title.textContent = f.label;
+    wrap.appendChild(title);
+
+    var rowsBox = document.createElement("div");
+    wrap.appendChild(rowsBox);
+
+    var rowReaders = [];
+
+    function addRow(values) {
+      var rowEl = document.createElement("div");
+      rowEl.className = "listrow";
+      var subReaders = {};
+      f.item.forEach(function (sf) {
+        var iv = values && values[sf.key] != null ? values[sf.key] : sf.def;
+        subReaders[sf.key] = numberField(sf, rowEl, iv);
+      });
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "listrow-del";
+      del.textContent = "✕";
+      del.setAttribute("aria-label", "Remover");
+      rowEl.appendChild(del);
+
+      var reader = function () {
+        var o = {};
+        f.item.forEach(function (sf) { o[sf.key] = subReaders[sf.key](); });
+        return o;
+      };
+      reader._el = rowEl;
+      rowReaders.push(reader);
+
+      del.addEventListener("click", function () {
+        var min = f.min != null ? f.min : 1;
+        if (rowReaders.length <= min) return;   // mantém o mínimo
+        rowsBox.removeChild(rowEl);
+        var idx = rowReaders.indexOf(reader);
+        if (idx >= 0) rowReaders.splice(idx, 1);
+      });
+
+      rowsBox.appendChild(rowEl);
+    }
+
+    // linhas iniciais
+    (f.def || [{}]).forEach(function (v) { addRow(v); });
+
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn-add";
+    add.textContent = f.addLabel || "+ Adicionar";
+    add.addEventListener("click", function () {
+      if (f.max != null && rowReaders.length >= f.max) return;
+      addRow(null);
+    });
+    wrap.appendChild(add);
+    parent.appendChild(wrap);
+
+    return function () {
+      return rowReaders.map(function (r) { return r(); });
+    };
+  }
+
+  function buildForm(fields, parent) {
+    var readers = {};
+    fields.forEach(function (f) {
+      readers[f.key] = f.type === "list" ? listField(f, parent) : numberField(f, parent);
+    });
+    return function () {
+      var cfg = {};
+      for (var k in readers) if (readers.hasOwnProperty(k)) cfg[k] = readers[k]();
+      return cfg;
+    };
+  }
+
   // -------- SELEÇÃO: monta cards a partir de LC.types --------
   UI.buildCards = function (onStart) {
     var container = document.getElementById("type-cards");
@@ -30,37 +136,15 @@
       var body = document.createElement("div");
       body.className = "card-body";
 
-      // campos de config
-      var inputs = {};
-      type.fields.forEach(function (f) {
-        var row = document.createElement("label");
-        row.className = "field";
-        row.textContent = f.label;
-        var inp = document.createElement("input");
-        inp.type = "number";
-        inp.value = f.def;
-        if (f.min != null) inp.min = f.min;
-        if (f.max != null) inp.max = f.max;
-        inp.inputMode = "numeric";
-        row.appendChild(inp);
-        body.appendChild(row);
-        inputs[f.key] = inp;
-      });
+      // monta o formulário de config e obtém a função que lê os valores
+      var readConfig = buildForm(type.fields, body);
 
       var start = document.createElement("button");
       start.className = "btn btn--green btn--start";
       start.type = "button";
       start.textContent = "Começar";
       start.addEventListener("click", function () {
-        var cfg = {};
-        type.fields.forEach(function (f) {
-          var v = parseFloat(inputs[f.key].value);
-          if (isNaN(v)) v = f.def;
-          if (f.min != null && v < f.min) v = f.min;
-          if (f.max != null && v > f.max) v = f.max;
-          cfg[f.key] = v;
-        });
-        onStart(type, cfg);
+        onStart(type, readConfig());
       });
       body.appendChild(start);
 

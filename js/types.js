@@ -175,10 +175,112 @@
         var p = engine.players[i];
         return p.inOT ? "Faltam " + p.movesLeft + " jog." : "";
       }
+    },
+
+    tournament: {
+      id: "tournament",
+      name: "Torneio",
+      desc: "Controle de tempo em fases (torneios profissionais).",
+      fields: [
+        {
+          key: "phases", type: "list", label: "Fases", addLabel: "+ Fase",
+          min: 1, max: 6,
+          def: [
+            { moves: 40, min: 90, incSec: 0 },
+            { moves: 0, min: 30, incSec: 0 }
+          ],
+          item: [
+            { key: "moves", label: "Jogadas (0=resto)", def: 40, min: 0, max: 200 },
+            { key: "min", label: "Minutos", def: 90, min: 1, max: 300 },
+            { key: "incSec", label: "Incr. (s)", def: 0, min: 0, max: 120 }
+          ]
+        }
+      ],
+      init: function (cfg) {
+        this._phases = cfg.phases;
+        var base = cfg.phases[0].min * 60000;
+        var mk = function () {
+          return { remainingMs: base, moves: 0, phaseIdx: 0, phaseMoves: 0 };
+        };
+        return [mk(), mk()];
+      },
+      onMoveEnd: function (engine, p) {
+        var ph = this._phases[p.phaseIdx];
+        p.remainingMs += ph.incSec * 1000;      // incremento da fase atual
+        p.phaseMoves += 1;
+        var last = this._phases.length - 1;
+        if (ph.moves > 0 && p.phaseMoves >= ph.moves && p.phaseIdx < last) {
+          p.phaseIdx += 1;
+          p.phaseMoves = 0;
+          p.remainingMs += this._phases[p.phaseIdx].min * 60000;  // soma tempo da nova fase
+        }
+      },
+      status: function (engine, i) {
+        var p = engine.players[i];
+        return "Fase " + (p.phaseIdx + 1) + "/" + this._phases.length;
+      }
+    },
+
+    custom: {
+      id: "custom",
+      name: "Personalizado",
+      desc: "Tempo principal + incremento + overtimes opcionais configuráveis.",
+      fields: [
+        { key: "mainMin", label: "Tempo principal (min)", def: 5, min: 0, max: 180 },
+        { key: "incrementSec", label: "Incremento por jogada (s)", def: 3, min: 0, max: 120 },
+        {
+          key: "overtimes", type: "list", label: "Overtimes (opcionais)",
+          addLabel: "+ Overtime", min: 0, max: 6,
+          def: [{ min: 5, moves: 10 }],
+          item: [
+            { key: "min", label: "Bloco (min)", def: 5, min: 1, max: 120 },
+            { key: "moves", label: "Jogadas", def: 10, min: 1, max: 100 }
+          ]
+        }
+      ],
+      init: function (cfg) {
+        this._incMs = cfg.incrementSec * 1000;
+        this._ots = cfg.overtimes || [];
+        var mk = function () {
+          return { remainingMs: cfg.mainMin * 60000, moves: 0, otIdx: -1, movesLeft: 0 };
+        };
+        return [mk(), mk()];
+      },
+      _enterOt: function (p, idx) {
+        var ot = this._ots[idx];
+        p.otIdx = idx;
+        p.remainingMs = ot.min * 60000;
+        p.movesLeft = ot.moves;
+      },
+      onMoveEnd: function (engine, p) {
+        if (p.otIdx === -1) {
+          p.remainingMs += this._incMs;         // fase principal: incremento Fischer
+          return;
+        }
+        p.movesLeft -= 1;
+        if (p.movesLeft <= 0) this._enterOt(p, p.otIdx);   // completou bloco: reabastece
+      },
+      onFlag: function (engine, i) {
+        var p = engine.players[i];
+        var next = p.otIdx + 1;
+        if (next < this._ots.length) {          // cai para o próximo overtime
+          this._enterOt(p, next);
+          return true;
+        }
+        return false;                            // sem mais overtimes -> perde
+      },
+      status: function (engine, i) {
+        var p = engine.players[i];
+        if (p.otIdx < 0) return "";
+        return "OT " + (p.otIdx + 1) + "/" + this._ots.length + " · " + p.movesLeft + " jog.";
+      }
     }
   };
 
   // ordem de exibição dos cards
-  LC.typeOrder = ["classic", "fischer", "bronstein", "hourglass", "byoyomi", "canadian"];
+  LC.typeOrder = [
+    "classic", "fischer", "bronstein", "hourglass",
+    "byoyomi", "canadian", "tournament", "custom"
+  ];
 
 })(window.LoboClock = window.LoboClock || {});
