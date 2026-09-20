@@ -73,4 +73,4 @@ Adicionar um novo modo = uma entrada em `js/types.js` (campos + hooks
 - Versão Android original: Matheus dos Anjos.
 - Assets (mascote, logos) extraídos do app Android oficial.
 
-© 2025 LoboClock
+© 2026 LoboClock

@@ -23,7 +23,7 @@
       window.alert(
         "LoboClock — relógio para jogos de tabuleiro.\n" +
         "Projeto de extensão da UFRGS / LoboGames.\n" +
-        "© 2025 LoboClock"
+        "© 2026 LoboClock"
       );
     });
 
