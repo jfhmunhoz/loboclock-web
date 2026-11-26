@@ -22,7 +22,9 @@
     document.getElementById("btn-sobre").addEventListener("click", function () {
       window.alert(
         "LoboClock — relógio para jogos de tabuleiro.\n" +
-        "Projeto de extensão da UFRGS / LoboGames.\n" +
+        "Projeto de extensão da UFRGS / LoboGames.\n\n" +
+        "Versão Android: Matheus dos Anjos\n" +
+        "Versão Web: João Francisco Hirtenkauf Munhoz\n\n" +
         "© 2026 LoboClock"
       );
     });

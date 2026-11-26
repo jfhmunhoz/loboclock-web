@@ -280,6 +280,17 @@ body {
 .ctrl--purple { background: var(--purple); font-size: 1rem; }
 .ctrl--dark   { background: #4a4f57; }
 
+/* lado a lado (computador ou botão ⇆): Jogador 2 à esquerda, Jogador 1 à direita */
+.screen--running.is-side { flex-direction: row; }
+.is-side .player--flip { transform: none; }
+
+/* computador (mouse): nunca gira o Jogador 2, todos olham a mesma tela */
+@media (hover: hover) and (pointer: fine) {
+  .player--flip { transform: none; }
+}
+.is-side .player-time { font-size: clamp(3rem, 9vw, 9rem); }
+.is-side .controls { flex-direction: column; padding: 0 12px; }
+
 /* ================= TABLET / LANDSCAPE ================= */
 @media (min-width: 700px) {
   .home-title { font-size: 3rem; }

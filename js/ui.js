@@ -10,6 +10,30 @@
   var engine = null;          // ClockEngine ativo
   var els = {};               // refs de elementos do relógio
 
+  // layout lado a lado: padrão em computador (mouse), alternável pelo botão ⇆
+  var sideBySide = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+
+  function applyLayout() {
+    var scr = document.getElementById("screen-running");
+    scr.classList.toggle("is-side", sideBySide);
+    document.getElementById("btn-layout").textContent = sideBySide ? "⇅" : "⇆";
+  }
+
+  // Espaço passa a vez (computador)
+  function isSpace(e) { return e.key === " " || e.keyCode === 32; }
+  document.addEventListener("keydown", function (e) {
+    if (!isSpace(e)) return;
+    var scr = document.getElementById("screen-running");
+    if (!engine || !scr.classList.contains("is-active")) return;
+    e.preventDefault();   // evita scroll / clique no botão focado
+    if (e.repeat) return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    tap(engine.active);
+  });
+  document.addEventListener("keyup", function (e) {
+    if (isSpace(e) && engine) e.preventDefault();
+  });
+
   // -------- FORMULÁRIO DE CONFIG --------
   // Suporta campos numéricos e listas (type:"list") com sub-campos repetíveis.
   // Retorna readConfig(): objeto com os valores atuais.
@@ -252,6 +276,11 @@
     document.getElementById("btn-reset").onclick = function () { engine.reset(); };
     els.playpause.onclick = function () { engine.toggle(); };
     document.getElementById("btn-edit").onclick = editTime;
+    document.getElementById("btn-layout").onclick = function () {
+      sideBySide = !sideBySide;
+      applyLayout();
+    };
+    applyLayout();
     document.getElementById("btn-exit").onclick = function () {
       engine.pause();
       if (UI.onExit) UI.onExit();
